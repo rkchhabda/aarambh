@@ -23,6 +23,8 @@ from phase7.operator.constants import (
     PROHIBITED_REUSE_SESSION_IDS,
     SESSION_ID_PATTERN,
     DEFECT_ID_PATTERN,
+    get_replacement_chain,
+    validate_replacement_chain,
 )
 from phase7.operator.network_quarantine import (
     NETWORK_BLOCKED_MESSAGE,
@@ -64,4 +66,6 @@ __all__ = [
     "ReadOnlyViolationError",
     "OperatorCore",
     "load_readiness_baselines",
+    "get_replacement_chain",
+    "validate_replacement_chain",
 ]

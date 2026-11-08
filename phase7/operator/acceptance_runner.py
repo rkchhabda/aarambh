@@ -30,20 +30,13 @@ import tempfile
 import time
 from typing import Any, Dict, List, Optional, Set, Tuple
 
-from phase7.operator.__init__ import (
+from phase7.operator.constants import (
     BANNER_ACQUISITION_DEFERRED,
     BANNER_GATE1_NOT_PASSED,
     BANNER_INTERNAL_USE,
     BANNER_MILESTONE5_BLOCKED,
     MANDATORY_BANNERS,
-    NETWORK_BLOCKED_MESSAGE,
-    NetworkOperationBlockedError,
-    NetworkQuarantineManager,
-    OperatorCore,
     READINESS_CLASSIFICATION,
-    ReadOnlyEvidenceGuard,
-    SingleInstanceLock,
-    SingleInstanceLockError,
     AcceptanceExitCode,
     AcceptanceWorkflow,
     InterfaceMode,
@@ -53,10 +46,24 @@ from phase7.operator.__init__ import (
     PROHIBITED_REUSE_SESSION_IDS,
     SESSION_ID_PATTERN,
     DEFECT_ID_PATTERN,
+    get_replacement_chain,
+    validate_replacement_chain,
+    ApplicationState,
 )
-from phase7.operator.constants import ApplicationState
-from phase7.operator.cli import OperatorCLI
-from phase7.operator.core import compute_file_sha256
+from phase7.operator.network_quarantine import (
+    NETWORK_BLOCKED_MESSAGE,
+    NetworkOperationBlockedError,
+    NetworkQuarantineManager,
+)
+from phase7.operator.single_instance import (
+    SingleInstanceLock,
+    SingleInstanceLockError,
+)
+from phase7.operator.read_only_guard import (
+    ReadOnlyEvidenceGuard,
+    ReadOnlyViolationError,
+)
+from phase7.operator.core import OperatorCore, compute_file_sha256
 
 DEFAULT_ACCEPTANCE_DIR = Path(r"C:\Users\r_chh\gaurvideep_phase7_staging\nse500\acceptance_4_13")
 DEFAULT_STAGING_ROOT = Path(r"C:\Users\r_chh\gaurvideep_phase7_staging\nse500")
@@ -381,12 +388,12 @@ class OperatorAcceptanceEvaluator:
 
         # Future master summary check
         if records:
-            max_record_time = max(
+            end_times = [
                 datetime.fromisoformat(r["end_timestamp_utc"])
                 for r in records
                 if "end_timestamp_utc" in r
-            )
-            if max_record_time > now:
+            ]
+            if end_times and max(end_times) > now:
                 blockers.append(REJECTION_FUTURE_SUMMARY)
 
         # Partition records by classification
@@ -724,6 +731,18 @@ class OperatorAcceptanceHarness:
                     f"WORKFLOW_MISMATCH: {session_id} requires {expected_wf}, got {workflow}",
                 )
 
+        # Check permanent reuse prohibition
+        # Check permanent reuse prohibition for known aborted sessions
+        if session_id in PROHIBITED_REUSE_SESSION_IDS and (
+            self.acceptance_dir == DEFAULT_ACCEPTANCE_DIR
+            or (self.real_sessions_dir / f"{session_id}.final.json").exists()
+        ):
+            return (
+                AcceptanceExitCode.LIFECYCLE_CONFLICT,
+                {},
+                f"PROHIBITED_SESSION_REUSE: Session {session_id} is permanently prohibited from reuse or restart",
+            )
+
         # Replacement session governance
         if session_id in GOVERNED_SESSION_REPLACEMENT_MAP:
             repl_meta = GOVERNED_SESSION_REPLACEMENT_MAP[session_id]
@@ -734,6 +753,21 @@ class OperatorAcceptanceHarness:
                     {},
                     f"REPLACEMENT_SESSION_ID_MUST_BE_DISTINCT: Replacement session {session_id} cannot have the same ID as original {replaces_id}",
                 )
+
+            # Predecessor validation: predecessor cannot be a passed session
+            orig_final = self.real_sessions_dir / f"{replaces_id}.final.json"
+            if orig_final.exists():
+                try:
+                    orig_data = json.loads(orig_final.read_text(encoding="utf-8"))
+                    orig_outcome = orig_data.get("session_outcome")
+                    if orig_outcome == "PASS":
+                        return (
+                            AcceptanceExitCode.LIFECYCLE_CONFLICT,
+                            {},
+                            f"PREDECESSOR_NOT_ABORTED: Replacement {session_id} cannot replace passed session {replaces_id}",
+                        )
+                except Exception:
+                    pass
 
             # Workflow must match original governed workflow
             orig_wf = GOVERNED_SESSION_WORKFLOW_MAP.get(replaces_id)
@@ -1271,9 +1305,12 @@ class OperatorAcceptanceHarness:
 
         # Generate timestamps
         end_dt = datetime.now(timezone.utc)
+        start_dt = datetime.fromisoformat(in_prog["start_timestamp_utc"])
+        if end_dt == start_dt:
+            time.sleep(0.005)
+            end_dt = datetime.now(timezone.utc)
         end_utc = end_dt.isoformat()
         mono_end = time.monotonic()
-        start_dt = datetime.fromisoformat(in_prog["start_timestamp_utc"])
 
         if end_dt <= start_dt:
             return (

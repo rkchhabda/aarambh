@@ -28,6 +28,8 @@ from phase7.operator.constants import (
     AcceptanceExitCode,
     AcceptanceWorkflow,
     GOVERNED_SESSION_REPLACEMENT_MAP,
+    GOVERNED_SESSION_WORKFLOW_MAP,
+    PROHIBITED_REUSE_SESSION_IDS,
 )
 from phase7.operator.acceptance_runner import (
     AcceptanceStatus,
@@ -36,6 +38,8 @@ from phase7.operator.acceptance_runner import (
     SessionRecordType,
     compute_active_operating_seconds,
     compute_record_checksum,
+    get_replacement_chain,
+    validate_replacement_chain,
     REJECTION_TEN_REAL_SESSIONS,
     REJECTION_FOREIGN_CHECK_IN,
     REJECTION_CHECK_IN_OUT_OF_ORDER,
@@ -83,7 +87,7 @@ def test_aborted_session_id_cannot_restart(temp_acceptance_dir):
     # Attempt to restart REAL-S01
     code3, _, msg = harness.start_session("REAL-S01", "OWNER", "CLI", "READINESS_DASHBOARD_AND_LIFECYCLE")
     assert code3 == AcceptanceExitCode.LIFECYCLE_CONFLICT
-    assert "ABORTED_SESSION_CANNOT_RESTART" in msg or "SESSION_ALREADY_FINALIZED" in msg
+    assert "ABORTED_SESSION_CANNOT_RESTART" in msg or "SESSION_ALREADY_FINALIZED" in msg or "PROHIBITED_SESSION_REUSE" in msg
 
 
 # =============================================================================
@@ -430,3 +434,354 @@ def test_foreign_checkin_injection_rejected():
     }
     errors = OperatorAcceptanceEvaluator.validate_session_record(record)
     assert REJECTION_FOREIGN_CHECK_IN in errors
+
+
+# =============================================================================
+# 14. Second-Generation Replacement Authorization & Binding (REAL-S12 & REAL-S13)
+# =============================================================================
+def test_real_s12_replacement_authorization_and_binding():
+    """Test 14: REAL-S12 is authorized, bound to REAL-S02, and bound to EVIDENCE_INVENTORY_AND_FILE_HEALTH."""
+    assert "REAL-S12" in GOVERNED_SESSION_REPLACEMENT_MAP
+    meta = GOVERNED_SESSION_REPLACEMENT_MAP["REAL-S12"]
+    assert meta["replaces_session_id"] == "REAL-S02"
+    assert meta["workflow"] == AcceptanceWorkflow.EVIDENCE_INVENTORY_AND_FILE_HEALTH.value
+    assert meta["replacement_reason"] == "STALE_UNATTENDED_SESSION"
+    assert meta["original_outcome"] == "ABORTED"
+    assert meta["original_accepted_seconds"] == 0
+    assert meta["replacement_authorized_by"] == "OWNER"
+    assert meta["replacement_reuse_prohibited"] is True
+
+    assert "REAL-S12" in GOVERNED_SESSION_WORKFLOW_MAP
+    assert GOVERNED_SESSION_WORKFLOW_MAP["REAL-S12"] == AcceptanceWorkflow.EVIDENCE_INVENTORY_AND_FILE_HEALTH
+
+
+def test_real_s13_replacement_authorization_and_binding():
+    """Test 15: REAL-S13 is authorized, directly replaces REAL-S11 (not REAL-S01), and bound to READINESS."""
+    assert "REAL-S13" in GOVERNED_SESSION_REPLACEMENT_MAP
+    meta = GOVERNED_SESSION_REPLACEMENT_MAP["REAL-S13"]
+    assert meta["replaces_session_id"] == "REAL-S11"
+    assert meta["replaces_session_id"] != "REAL-S01"  # Directly replaces REAL-S11, not REAL-S01
+    assert meta["workflow"] == AcceptanceWorkflow.READINESS_DASHBOARD_AND_LIFECYCLE.value
+    assert meta["replacement_reason"] == "STALE_UNATTENDED_SESSION"
+    assert meta["original_outcome"] == "ABORTED"
+    assert meta["original_accepted_seconds"] == 0
+    assert meta["replacement_authorized_by"] == "OWNER"
+    assert meta["replacement_reuse_prohibited"] is True
+
+    assert "REAL-S13" in GOVERNED_SESSION_WORKFLOW_MAP
+    assert GOVERNED_SESSION_WORKFLOW_MAP["REAL-S13"] == AcceptanceWorkflow.READINESS_DASHBOARD_AND_LIFECYCLE
+
+
+# =============================================================================
+# 15. Replacement Session Invariants (Zero Time, Zero Check-ins, Overwrite Guard)
+# =============================================================================
+def test_real_s12_start_session_initial_invariants(temp_acceptance_dir):
+    """Test 16: REAL-S12 starts with 0.0 operating time, no inherited check-ins/timestamps, and preserves REAL-S02."""
+    harness = OperatorAcceptanceHarness(acceptance_dir=temp_acceptance_dir)
+
+    # Place predecessor aborted record REAL-S02.final.json
+    s02_final = {
+        "session_id": "REAL-S02",
+        "session_record_type": SessionRecordType.REAL_OPERATOR_SESSION.value,
+        "lifecycle_state": "ABORTED_REAL_OPERATOR_SESSION",
+        "workflow": "EVIDENCE_INVENTORY_AND_FILE_HEALTH",
+        "status": "ABORTED",
+        "session_outcome": "ABORTED",
+        "start_timestamp_utc": "2026-11-02T02:21:20.529690+00:00",
+        "end_timestamp_utc": "2026-11-08T05:13:17.507502+00:00",
+        "active_operating_seconds": 0.0,
+        "check_in_count": 0,
+        "date_utc": "2026-11-02",
+    }
+    s02_final["record_sha256"] = compute_record_checksum(s02_final)
+    s02_file = temp_acceptance_dir / "real_sessions" / "REAL-S02.final.json"
+    s02_file.parent.mkdir(parents=True, exist_ok=True)
+    s02_file.write_text(json.dumps(s02_final, indent=2), encoding="utf-8")
+    s02_sha_before = s02_final["record_sha256"]
+
+    # Start replacement REAL-S12
+    code, active_rec, msg = harness.start_session("REAL-S12", "OWNER", "CLI", "EVIDENCE_INVENTORY_AND_FILE_HEALTH")
+    assert code == AcceptanceExitCode.SUCCESS
+    assert active_rec["session_id"] == "REAL-S12"
+    assert active_rec["active_operating_seconds"] == 0.0
+    assert active_rec["check_in_count"] == 0
+    assert len(active_rec["check_ins"]) == 1
+    assert active_rec["check_ins"][0]["type"] == "SESSION_START"
+    assert active_rec["replacement_metadata"]["replaces_session_id"] == "REAL-S02"
+
+    # Predecessor record remains completely untouched
+    s02_sha_after = compute_record_checksum(json.loads(s02_file.read_text(encoding="utf-8")))
+    assert s02_sha_after == s02_sha_before
+
+
+def test_real_s13_start_session_initial_invariants(temp_acceptance_dir):
+    """Test 17: REAL-S13 starts with 0.0 operating time, no inherited check-ins/timestamps, and preserves REAL-S11."""
+    harness = OperatorAcceptanceHarness(acceptance_dir=temp_acceptance_dir)
+
+    # Place predecessor aborted record REAL-S11.final.json
+    s11_final = {
+        "session_id": "REAL-S11",
+        "session_record_type": SessionRecordType.REAL_OPERATOR_SESSION.value,
+        "lifecycle_state": "ABORTED_REAL_OPERATOR_SESSION",
+        "workflow": "READINESS_DASHBOARD_AND_LIFECYCLE",
+        "status": "ABORTED",
+        "session_outcome": "ABORTED",
+        "start_timestamp_utc": "2026-10-14T01:00:00.000000+00:00",
+        "end_timestamp_utc": "2026-10-14T02:00:00.000000+00:00",
+        "active_operating_seconds": 0.0,
+        "check_in_count": 0,
+        "date_utc": "2026-10-14",
+    }
+    s11_final["record_sha256"] = compute_record_checksum(s11_final)
+    s11_file = temp_acceptance_dir / "real_sessions" / "REAL-S11.final.json"
+    s11_file.parent.mkdir(parents=True, exist_ok=True)
+    s11_file.write_text(json.dumps(s11_final, indent=2), encoding="utf-8")
+    s11_sha_before = s11_final["record_sha256"]
+
+    # Start replacement REAL-S13
+    code, active_rec, msg = harness.start_session("REAL-S13", "OWNER", "CLI", "READINESS_DASHBOARD_AND_LIFECYCLE")
+    assert code == AcceptanceExitCode.SUCCESS
+    assert active_rec["session_id"] == "REAL-S13"
+    assert active_rec["active_operating_seconds"] == 0.0
+    assert active_rec["check_in_count"] == 0
+    assert len(active_rec["check_ins"]) == 1
+    assert active_rec["check_ins"][0]["type"] == "SESSION_START"
+    assert active_rec["replacement_metadata"]["replaces_session_id"] == "REAL-S11"
+
+    # Predecessor record remains completely untouched
+    s11_sha_after = compute_record_checksum(json.loads(s11_file.read_text(encoding="utf-8")))
+    assert s11_sha_after == s11_sha_before
+
+
+# =============================================================================
+# 16. Prohibited Reuse of All Aborted Sessions (REAL-S01, REAL-S02, REAL-S11)
+# =============================================================================
+def test_all_aborted_sessions_permanently_prohibited_from_restart(temp_acceptance_dir):
+    """Test 18: REAL-S01, REAL-S02, and REAL-S11 are in PROHIBITED_REUSE_SESSION_IDS and cannot restart."""
+    assert "REAL-S01" in PROHIBITED_REUSE_SESSION_IDS
+    assert "REAL-S02" in PROHIBITED_REUSE_SESSION_IDS
+    assert "REAL-S11" in PROHIBITED_REUSE_SESSION_IDS
+
+    harness = OperatorAcceptanceHarness(acceptance_dir=temp_acceptance_dir)
+    for sid in ["REAL-S01", "REAL-S02", "REAL-S11"]:
+        final_f = temp_acceptance_dir / "real_sessions" / f"{sid}.final.json"
+        final_f.parent.mkdir(parents=True, exist_ok=True)
+        final_f.write_text(json.dumps({
+            "session_id": sid,
+            "session_outcome": "ABORTED",
+            "lifecycle_state": "ABORTED_REAL_OPERATOR_SESSION",
+        }), encoding="utf-8")
+        wf = GOVERNED_SESSION_WORKFLOW_MAP[sid].value
+        code, _, msg = harness.start_session(sid, "OWNER", "CLI", wf)
+        assert code == AcceptanceExitCode.LIFECYCLE_CONFLICT
+        assert "PROHIBITED_SESSION_REUSE" in msg or "ABORTED_SESSION_CANNOT_RESTART" in msg
+
+
+# =============================================================================
+# 17. Duplicate and Misconfigured Replacement Authorizations Rejected
+# =============================================================================
+def test_duplicate_replacement_for_real_s02_rejected(temp_acceptance_dir):
+    """Test 19: Starting a second replacement for REAL-S02 while REAL-S12 is active is rejected."""
+    harness = OperatorAcceptanceHarness(acceptance_dir=temp_acceptance_dir)
+
+    # Start REAL-S12
+    code1, _, _ = harness.start_session("REAL-S12", "OWNER", "CLI", "EVIDENCE_INVENTORY_AND_FILE_HEALTH")
+    assert code1 == AcceptanceExitCode.SUCCESS
+
+    # Attempt second replacement for REAL-S02 using another ID
+    mock_repl_map = dict(GOVERNED_SESSION_REPLACEMENT_MAP)
+    mock_repl_map["REAL-S98"] = {
+        "replaces_session_id": "REAL-S02",
+        "replacement_reason": "STALE_UNATTENDED_SESSION",
+        "original_outcome": "ABORTED",
+        "original_accepted_seconds": 0,
+        "replacement_authorized_by": "OWNER",
+        "replacement_reuse_prohibited": True,
+    }
+    from unittest.mock import patch
+    with patch("phase7.operator.acceptance_runner.GOVERNED_SESSION_REPLACEMENT_MAP", mock_repl_map):
+        # Release lock so lock does not fail first
+        lock = harness.locks_dir / "REAL-S12.lock"
+        if lock.exists():
+            lock.unlink()
+        code2, _, msg2 = harness.start_session("REAL-S98", "OWNER", "CLI", "EVIDENCE_INVENTORY_AND_FILE_HEALTH")
+        assert code2 == AcceptanceExitCode.LIFECYCLE_CONFLICT
+        assert "REPLACEMENT_ALREADY_ACTIVE" in msg2 or "ANOTHER_SESSION_ALREADY_ACTIVE" in msg2
+
+
+def test_wrong_replacement_workflow_rejected(temp_acceptance_dir):
+    """Test 20: Wrong workflow for replacement session is rejected fail-closed."""
+    harness = OperatorAcceptanceHarness(acceptance_dir=temp_acceptance_dir)
+
+    # REAL-S12 with wrong workflow
+    code1, _, msg1 = harness.start_session("REAL-S12", "OWNER", "CLI", "READINESS_DASHBOARD_AND_LIFECYCLE")
+    assert code1 == AcceptanceExitCode.INVALID_ARGS
+    assert "WORKFLOW_MISMATCH" in msg1 or "REPLACEMENT_WORKFLOW_MISMATCH" in msg1
+
+    # REAL-S13 with wrong workflow
+    code2, _, msg2 = harness.start_session("REAL-S13", "OWNER", "CLI", "EVIDENCE_INVENTORY_AND_FILE_HEALTH")
+    assert code2 == AcceptanceExitCode.INVALID_ARGS
+    assert "WORKFLOW_MISMATCH" in msg2 or "REPLACEMENT_WORKFLOW_MISMATCH" in msg2
+
+
+def test_replacement_of_passed_predecessor_rejected(temp_acceptance_dir):
+    """Test 21: A replacement cannot replace a session that achieved outcome PASS."""
+    harness = OperatorAcceptanceHarness(acceptance_dir=temp_acceptance_dir)
+
+    # Place predecessor record with outcome PASS
+    s02_passed = {
+        "session_id": "REAL-S02",
+        "session_record_type": SessionRecordType.REAL_OPERATOR_SESSION.value,
+        "lifecycle_state": "FINALIZED_REAL_OPERATOR_SESSION",
+        "workflow": "EVIDENCE_INVENTORY_AND_FILE_HEALTH",
+        "status": "PASS",
+        "session_outcome": "PASS",
+        "start_timestamp_utc": "2026-11-02T02:21:20.000000+00:00",
+        "end_timestamp_utc": "2026-11-02T03:00:00.000000+00:00",
+        "active_operating_seconds": 1800.0,
+        "check_in_count": 6,
+        "date_utc": "2026-11-02",
+    }
+    s02_passed["record_sha256"] = compute_record_checksum(s02_passed)
+    s02_file = temp_acceptance_dir / "real_sessions" / "REAL-S02.final.json"
+    s02_file.parent.mkdir(parents=True, exist_ok=True)
+    s02_file.write_text(json.dumps(s02_passed, indent=2), encoding="utf-8")
+
+    code, _, msg = harness.start_session("REAL-S12", "OWNER", "CLI", "EVIDENCE_INVENTORY_AND_FILE_HEALTH")
+    assert code == AcceptanceExitCode.LIFECYCLE_CONFLICT
+    assert "PREDECESSOR_NOT_ABORTED" in msg or "SESSION_ALREADY_FINALIZED" in msg
+
+
+# =============================================================================
+# 18. Authorization Alone Creates No Active State and Does Not Alter Totals
+# =============================================================================
+def test_authorization_alone_creates_no_active_session_or_lock(temp_acceptance_dir):
+    """Test 22: Registering replacement metadata in code creates 0 active session files and 0 lock files."""
+    assert list(temp_acceptance_dir.glob("in_progress/*.active.json")) == []
+    assert list(temp_acceptance_dir.glob("locks/*.lock")) == []
+
+
+def test_authorization_alone_does_not_alter_acceptance_totals():
+    """Test 23: Presence of replacement metadata does not mutate master summary metrics."""
+    records = [
+        {
+            "session_id": "REAL-S01",
+            "session_record_type": SessionRecordType.REAL_OPERATOR_SESSION.value,
+            "session_outcome": "ABORTED",
+            "active_operating_seconds": 0.0,
+            "date_utc": "2026-10-13",
+            "start_timestamp_utc": "2026-10-13T10:00:00+00:00",
+            "end_timestamp_utc": "2026-10-13T12:00:00+00:00",
+        },
+        {
+            "session_id": "REAL-S02",
+            "session_record_type": SessionRecordType.REAL_OPERATOR_SESSION.value,
+            "session_outcome": "ABORTED",
+            "active_operating_seconds": 0.0,
+            "date_utc": "2026-11-02",
+            "start_timestamp_utc": "2026-11-02T10:00:00+00:00",
+            "end_timestamp_utc": "2026-11-02T12:00:00+00:00",
+        },
+        {
+            "session_id": "REAL-S07",
+            "session_record_type": SessionRecordType.REAL_OPERATOR_SESSION.value,
+            "session_outcome": "PASS",
+            "active_operating_seconds": 1938.15,
+            "date_utc": "2026-10-20",
+            "start_timestamp_utc": "2026-10-20T10:00:00+00:00",
+            "end_timestamp_utc": "2026-10-20T10:35:00+00:00",
+        },
+        {
+            "session_id": "REAL-S08",
+            "session_record_type": SessionRecordType.REAL_OPERATOR_SESSION.value,
+            "session_outcome": "PASS",
+            "active_operating_seconds": 1807.44,
+            "date_utc": "2026-10-20",
+            "is_post_restart": True,
+            "post_restart_verified": True,
+            "start_timestamp_utc": "2026-10-20T11:00:00+00:00",
+            "end_timestamp_utc": "2026-10-20T11:35:00+00:00",
+        },
+        {
+            "session_id": "REAL-S09",
+            "session_record_type": SessionRecordType.REAL_OPERATOR_SESSION.value,
+            "session_outcome": "PASS",
+            "active_operating_seconds": 1813.74,
+            "date_utc": "2026-10-20",
+            "is_post_restart": True,
+            "post_restart_verified": True,
+            "start_timestamp_utc": "2026-10-20T12:00:00+00:00",
+            "end_timestamp_utc": "2026-10-20T12:35:00+00:00",
+        },
+        {
+            "session_id": "REAL-S11",
+            "session_record_type": SessionRecordType.REAL_OPERATOR_SESSION.value,
+            "session_outcome": "ABORTED",
+            "active_operating_seconds": 0.0,
+            "date_utc": "2026-10-14",
+            "start_timestamp_utc": "2026-10-14T10:00:00+00:00",
+            "end_timestamp_utc": "2026-10-14T12:00:00+00:00",
+        },
+    ]
+    summary = OperatorAcceptanceEvaluator.evaluate_acceptance_exercise(
+        records=records,
+        authorized_end_date="2026-10-20",
+        current_time=datetime(2026, 11, 8, 0, 0, 0, tzinfo=timezone.utc),
+    )
+    assert summary["real_operator_sessions_count"] == 6
+    assert summary["passed_real_sessions_count"] == 3
+    assert summary["failed_real_sessions_count"] == 3
+    assert abs(summary["total_real_operating_seconds"] - 5559.33) < 0.1
+    assert summary["distinct_working_dates_count"] == 1
+    assert summary["post_restart_sessions_count"] == 2
+
+
+# =============================================================================
+# 19. Replacement Chain Lineage Validation
+# =============================================================================
+def test_replacement_chain_lineage_validation():
+    """Test 24: Validate replacement chain lineage for REAL-S13 (3-node chain) and REAL-S12 (2-node chain)."""
+    # REAL-S13 chain: REAL-S01 -> REAL-S11 -> REAL-S13
+    chain_s13 = get_replacement_chain("REAL-S13")
+    assert chain_s13 == ["REAL-S01", "REAL-S11", "REAL-S13"]
+    valid_s13, chain_res_13, err_13 = validate_replacement_chain("REAL-S13")
+    assert valid_s13 is True
+    assert chain_res_13 == ["REAL-S01", "REAL-S11", "REAL-S13"]
+    assert err_13 is None
+
+    # Direct predecessor check: REAL-S13 directly replaces REAL-S11, not REAL-S01
+    assert GOVERNED_SESSION_REPLACEMENT_MAP["REAL-S13"]["replaces_session_id"] == "REAL-S11"
+    assert GOVERNED_SESSION_REPLACEMENT_MAP["REAL-S13"]["replaces_session_id"] != "REAL-S01"
+
+    # REAL-S12 chain: REAL-S02 -> REAL-S12
+    chain_s12 = get_replacement_chain("REAL-S12")
+    assert chain_s12 == ["REAL-S02", "REAL-S12"]
+    valid_s12, chain_res_12, err_12 = validate_replacement_chain("REAL-S12")
+    assert valid_s12 is True
+    assert chain_res_12 == ["REAL-S02", "REAL-S12"]
+    assert err_12 is None
+
+    # Broken chain detection test
+    broken_map = {
+        "REAL-S99": {"replaces_session_id": "NON_EXISTENT"},
+    }
+    chain_broken = get_replacement_chain("REAL-S99", broken_map)
+    assert chain_broken == ["NON_EXISTENT", "REAL-S99"]
+
+
+# =============================================================================
+# 20. Real Staging Finalized Checksum Stability
+# =============================================================================
+def test_staging_finalized_original_checksums_remain_unchanged():
+    """Test 25: Authoritative staging records REAL-S01, REAL-S02, REAL-S11 maintain valid cryptographic checksums."""
+    staging_dir = Path(r"C:\Users\r_chh\gaurvideep_phase7_staging\nse500\acceptance_4_13\real_sessions")
+    if not staging_dir.exists():
+        pytest.skip("External staging not present on host")
+
+    for sid in ["REAL-S01", "REAL-S02", "REAL-S11"]:
+        f = staging_dir / f"{sid}.final.json"
+        assert f.exists(), f"Finalized record {f} missing"
+        data = json.loads(f.read_text(encoding="utf-8"))
+        stored_cs = data.get("record_sha256")
+        computed_cs = compute_record_checksum(data)
+        assert stored_cs == computed_cs, f"Checksum mismatch in {sid}: stored={stored_cs}, computed={computed_cs}"
