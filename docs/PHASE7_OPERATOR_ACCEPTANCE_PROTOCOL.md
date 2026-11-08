@@ -268,5 +268,39 @@ To ensure genuine operator engagement and strictly prevent overnight or unattend
    - The application does not invoke pytest automatically on dashboard open.
 3. **Defect OPACC-20261014-001 Lifecycle:**
    - Status: `CORRECTED_PENDING_OPERATOR_RETEST`.
-   - Closure requires successful completion of operator inspection session `REAL-S11`.
+   - Closure requires successful completion of operator inspection session `REAL-S13` (retesting `READINESS_DASHBOARD_AND_LIFECYCLE`).
+
+### 7.7 Second-Generation Replacement Session Governance (Milestone 4.13D)
+
+1. **Authorization of REAL-S12 and REAL-S13:**
+   - **REAL-S12 Authorization:** Directly replaces aborted session `REAL-S02` for workflow `EVIDENCE_INVENTORY_AND_FILE_HEALTH`.
+     - `replaces_session_id`: `REAL-S02`
+     - `workflow`: `EVIDENCE_INVENTORY_AND_FILE_HEALTH`
+     - `replacement_reason`: `STALE_UNATTENDED_SESSION`
+     - `original_outcome`: `ABORTED`
+     - `original_accepted_seconds`: `0`
+     - `replacement_authorized_by`: `OWNER`
+     - `replacement_authorization_date`: `2026-11-08`
+     - `replacement_reuse_prohibited`: `true`
+   - **REAL-S13 Authorization:** Directly replaces aborted replacement session `REAL-S11` for workflow `READINESS_DASHBOARD_AND_LIFECYCLE`.
+     - `replaces_session_id`: `REAL-S11`
+     - `workflow`: `READINESS_DASHBOARD_AND_LIFECYCLE`
+     - `replacement_reason`: `STALE_UNATTENDED_SESSION`
+     - `original_outcome`: `ABORTED`
+     - `original_accepted_seconds`: `0`
+     - `replacement_authorized_by`: `OWNER`
+     - `replacement_authorization_date`: `2026-11-08`
+     - `replacement_reuse_prohibited`: `true`
+   - **Required Replacement Lineage:**
+     - Chain: `REAL-S01` -> `REAL-S11` -> `REAL-S13`.
+     - `REAL-S13` directly replaces `REAL-S11` (never maps directly to `REAL-S01`).
+     - Lineage validated by `get_replacement_chain` and `validate_replacement_chain`.
+2. **Replacement Invariants & Isolation:**
+   - **Zero Inheritance:** `REAL-S12` and `REAL-S13` start with strictly `0.0` active operating seconds, no inherited timestamps, no inherited check-ins, and independent single-session locks.
+   - **Permanent Reuse Prohibition:** `REAL-S01`, `REAL-S02`, and `REAL-S11` are permanently registered in `PROHIBITED_REUSE_SESSION_IDS` and can never restart or be reused.
+   - **Predecessor Immutability:** Predecessor `.final.json` records remain bit-for-bit immutable with unchanged cryptographic SHA-256 digests.
+   - **Single Direct Replacement:** Exactly one direct replacement is permitted per aborted session.
+3. **Execution Schedule Control:**
+   - Sunday, 8 November 2026 is recognized as an unmonitored non-working calendar date.
+   - Acceptance operations resume on **Monday, 9 November 2026** (Working Date 2) with sessions `REAL-S13` and `REAL-S12`.
 

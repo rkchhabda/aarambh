@@ -1324,6 +1324,41 @@ No decision recorded herein may be deleted, retroactively edited, or overwritten
 
 ---
 
+### DEC-20261108-01: Milestone 4.13D Second-Generation Acceptance Replacements REAL-S12 and REAL-S13
+- **Date:** 2026-11-08
+- **Decision Authority:** Project Owner (`AUTHORIZE MILESTONE 4.13D: GOVERN REPLACEMENT SESSIONS REAL-S12 AND REAL-S13`)
+- **Context & Motivation:** Pre-flight inspection revealed that session `REAL-S02` (aborted on 2026-11-02 as `STALE_UNATTENDED_SESSION`) and replacement session `REAL-S11` (aborted on 2026-10-14 as `STALE_UNATTENDED_SESSION`) required governed second-generation replacement authorization before the five-day/ten-session operator acceptance exercise could resume.
+- **Exact Decision:**
+  1. **Replacement Authorization:**
+     - `REAL-S12` authorized directly replacing aborted session `REAL-S02` for workflow `EVIDENCE_INVENTORY_AND_FILE_HEALTH`.
+     - `REAL-S13` authorized directly replacing aborted session `REAL-S11` for workflow `READINESS_DASHBOARD_AND_LIFECYCLE` in replacement chain `REAL-S01 -> REAL-S11 -> REAL-S13`.
+     - `REAL-S13` directly replaces `REAL-S11` and must not map directly to `REAL-S01`.
+  2. **Replacement Invariants:**
+     - Replacements start with strictly 0.0 operating seconds, 0 inherited check-ins, 0 inherited timestamps, and independent locks.
+     - Finalized aborted records `REAL-S01`, `REAL-S02`, and `REAL-S11` remain bit-for-bit immutable with unchanged checksums and are permanently prohibited from restart (`PROHIBITED_REUSE_SESSION_IDS`).
+     - Exactly one direct replacement is permitted per aborted record.
+     - Authorization alone creates zero active sessions, zero locks, zero accepted time, and does not alter master summary totals.
+  3. **Date Control & Scheduling:**
+     - System date Sunday, 8 November 2026 is recognized as an unmonitored non-working day.
+     - Real acceptance operations resume on **Monday, 9 November 2026** (Working Date 2) with sessions `REAL-S13` and `REAL-S12`.
+  4. **Milestone Status:** Set to `SECOND_GENERATION_REPLACEMENT_GOVERNANCE_READY`.
+- **Impacted Modules:**
+  - `phase7/operator/constants.py`
+  - `phase7/operator/acceptance_runner.py`
+  - `phase7/operator/__init__.py`
+  - `tests/phase7/test_operator_replacement_session.py`
+  - `docs/PHASE7_OPERATOR_ACCEPTANCE_PROTOCOL.md`
+  - `docs/PHASE7_DECISION_LOG.md`
+  - `docs/PHASE7_IMPLEMENTATION_MAP.md`
+- **Verification Criteria:**
+  - 25 replacement session tests passing in `tests/phase7/test_operator_replacement_session.py` (12 new tests added).
+  - 80 focused operator tests passing across all 5 operator test suites.
+  - Complete repository test suite: 929 of 929 passing (917 baseline + 12 new).
+  - Clean `pip check` and `git diff --check`.
+  - Zero network requests, zero evidence mutations, zero active markers.
+
+---
+
 ## 3. Log Schema for Future Amendments
 
 All future amendments to this decision log must adhere to the following schema:

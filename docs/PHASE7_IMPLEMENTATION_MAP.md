@@ -1132,3 +1132,46 @@ Milestone 3 delivered the comprehensive Target Engine (`phase7/targets/`), cover
 - Order Status: **`ORDER_EXECUTION_DISABLED`**.
 - Operator Acceptance Status: **`INTERNAL_OFFLINE_OPERATOR_ACCEPTANCE_IN_PROGRESS`** (Milestone 4.13 acceptance records untouched).
 - Milestone 5 Quarantine: Strictly **BLOCKED**.
+
+---
+
+## 34. Milestone 4.13D Second-Generation Acceptance Replacements REAL-S12 and REAL-S13
+
+### 34.1 Architecture & Governance Directives
+- **Second-Generation Replacement Governance:** Pre-flight inspection identified aborted sessions `REAL-S02` (aborted 2026-11-02 as `STALE_UNATTENDED_SESSION`) and `REAL-S11` (aborted 2026-10-14 as `STALE_UNATTENDED_SESSION`). Governed authorization establishes:
+  - `REAL-S12` directly replacing `REAL-S02` for workflow `EVIDENCE_INVENTORY_AND_FILE_HEALTH`.
+  - `REAL-S13` directly replacing `REAL-S11` for workflow `READINESS_DASHBOARD_AND_LIFECYCLE` in replacement chain `REAL-S01 -> REAL-S11 -> REAL-S13`.
+  - Predecessor mapping strictly enforces that `REAL-S13` directly replaces `REAL-S11` and must not map directly to `REAL-S01`.
+- **Replacement Lineage Validation:** Implemented recursive lineage resolution (`get_replacement_chain`) and cycle/linkage verification (`validate_replacement_chain`) to validate multi-generation replacement hierarchies and enforce single direct replacement per aborted session.
+- **Replacement Invariants & Complete Isolation:**
+  - Replacements start with strictly `0.0` active operating seconds, 0 inherited check-ins, 0 inherited timestamps, and independent single-session locks.
+  - Authorization alone creates zero active sessions, zero lock files, zero accepted seconds, and does not alter master summary totals.
+  - Predecessor records (`REAL-S01.final.json`, `REAL-S02.final.json`, `REAL-S11.final.json`) remain bit-for-bit immutable with unchanged SHA-256 cryptographic digests.
+  - Aborted session IDs are permanently registered in `PROHIBITED_REUSE_SESSION_IDS` and cannot restart.
+  - Replacement cannot replace a session whose outcome is not `ABORTED` (fail-closed check `PREDECESSOR_NOT_ABORTED`).
+- **Date Control & Scheduling Invariants:**
+  - Current calendar date Sunday, 8 November 2026 is recognized as an unmonitored non-working day.
+  - Acceptance operations resume on **Monday, 9 November 2026** (Working Date 2) with replacement sessions `REAL-S13` and `REAL-S12`.
+
+### 34.2 Delivered Code and Test Artifacts
+
+| Capability / Requirement | Technical Description | Source Module | Test Module / Artifact | Status |
+|---|---|---|---|---|
+| **Governed Replacement Mappings** | Registration of `REAL-S12` and `REAL-S13` in workflow and replacement mappings | `phase7/operator/constants.py` | `tests/phase7/test_operator_replacement_session.py` | **VERIFIED** |
+| **Replacement Lineage Validation** | Recursive resolution and integrity validation for replacement hierarchies (`get_replacement_chain`, `validate_replacement_chain`) | `phase7/operator/constants.py`, `phase7/operator/__init__.py` | `tests/phase7/test_operator_replacement_session.py` | **VERIFIED** |
+| **Permanent Prohibited Reuse Guard** | Permanent prohibition preventing reuse or re-creation of aborted sessions in real acceptance | `phase7/operator/constants.py`, `phase7/operator/acceptance_runner.py` | `tests/phase7/test_operator_replacement_session.py` | **VERIFIED** |
+| **Predecessor Aborted Status Check** | Fail-closed validation ensuring replacements only target sessions with outcome `ABORTED` | `phase7/operator/acceptance_runner.py` | `tests/phase7/test_operator_replacement_session.py` | **VERIFIED** |
+| **Replacement Test Battery** | 25 comprehensive unit tests (12 new tests) covering all 20 replacement requirements and edge cases | N/A | `tests/phase7/test_operator_replacement_session.py` (25 tests) | **VERIFIED** |
+
+### 34.3 Verification and Current Status
+- Focused operator test suite: **80 of 80 passing** (`test_operator_app.py`, `test_operator_acceptance.py`, `test_operator_acceptance_lifecycle.py`, `test_operator_active_checkins.py`, `test_operator_replacement_session.py`).
+- Focused operator & paper policy test suite: **135 of 135 passing** (80 operator + 55 paper policy).
+- Complete repository test suite: **929 of 929 passing** (`pytest tests/phase7/ test_phase6_safeguards.py -q`).
+- `pip check`: Clean (no broken requirements).
+- `git diff --check`: Clean (zero whitespace errors).
+- Milestone Status: **`SECOND_GENERATION_REPLACEMENT_GOVERNANCE_READY`**.
+- Operating Mode: **`SYNTHETIC_AND_GOVERNED_FIXTURE_POLICY_LAB`**.
+- Operator Acceptance Status: **`INTERNAL_OFFLINE_OPERATOR_ACCEPTANCE_IN_PROGRESS`**.
+- Next Operating Date: **`Monday, 9 November 2026`**.
+- Next Sessions: **`REAL-S13`**, **`REAL-S12`**.
+- Milestone 5 Quarantine: Strictly **BLOCKED**.
