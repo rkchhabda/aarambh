@@ -23,8 +23,20 @@
     "qualification_status": "QUALIFIED_MILESTONE_4_13B_CLOSURE",
     "record_checksum": "f99ebfdf08a07421d3b797d5465cd61d9f3885b1b030c69290c0eef58ad1ffd3"
   },
-  "current_verified": {
-    "baseline_name": "Current Verified Regression Baseline",
+  "milestone_4_13c": {
+    "baseline_name": "Last Qualified Milestone 4.13C Baseline",
+    "repository_commit": "0ee8e1a",
+    "collected_tests": 862,
+    "passed_tests": 862,
+    "failed_tests": 0,
+    "skipped_tests": 0,
+    "verification_timestamp_utc": "2026-10-14T02:25:13+00:00",
+    "test_command_identifier": ".venv-phase7/Scripts/python.exe -m pytest tests/phase7/ test_phase6_safeguards.py -q",
+    "qualification_status": "QUALIFIED_MILESTONE_4_13C_CLOSURE",
+    "record_checksum": "ada41f05f425074b9d90a0800c8851c97549607690418ae6f8d7ad47f5a31b5d"
+  },
+  "milestone_4_14": {
+    "baseline_name": "Last Qualified Milestone 4.14 Baseline",
     "repository_commit": "020f888",
     "collected_tests": 917,
     "passed_tests": 917,
@@ -32,7 +44,37 @@
     "skipped_tests": 0,
     "verification_timestamp_utc": "2026-11-08T04:40:50+00:00",
     "test_command_identifier": ".venv-phase7/Scripts/python.exe -m pytest tests/phase7/ test_phase6_safeguards.py -q",
-    "qualification_status": "CURRENT_VERIFIED_REGRESSION",
-    "record_checksum": "f97bb51395d90e8a1b7f08bf8fe36ba7e277bf715292a4357b0a2b9ec95895e5"
+    "qualification_status": "QUALIFIED_MILESTONE_4_14_CLOSURE",
+    "record_checksum": "7bfc1849cb05d131858054a230c5ab621c7add5b6cd3cd2ae472818a22e2231a"
+  },
+  "milestone_4_13d": {
+    "baseline_name": "MILESTONE_4_13D_REPLACEMENT_GOVERNANCE",
+    "feature_test_commit": "276f5d70fdd9a1686c0fa607d708ae35e3b90c6f",
+    "verification_head": "ae9ec4dcd8f89c4989bff04d2ce8d1f7b0f31380",
+    "repository_commit": "ae9ec4dcd8f89c4989bff04d2ce8d1f7b0f31380",
+    "collected_tests": 929,
+    "passed_tests": 929,
+    "failed_tests": 0,
+    "errors": 0,
+    "skipped_tests": 0,
+    "verification_timestamp_utc": "2026-11-08T05:46:13+00:00",
+    "test_command_identifier": ".venv-phase7/Scripts/python.exe -m pytest tests/phase7/ test_phase6_safeguards.py -q",
+    "qualification_status": "VERIFIED_REGRESSION_BASELINE",
+    "record_checksum": "dba5804f90db6c63c95e9f17e178dc34045d614c16cd7d3b18f514ade471fb01"
+  },
+  "current_verified": {
+    "baseline_name": "MILESTONE_4_13D_REPLACEMENT_GOVERNANCE",
+    "feature_test_commit": "276f5d70fdd9a1686c0fa607d708ae35e3b90c6f",
+    "verification_head": "ae9ec4dcd8f89c4989bff04d2ce8d1f7b0f31380",
+    "repository_commit": "ae9ec4dcd8f89c4989bff04d2ce8d1f7b0f31380",
+    "collected_tests": 929,
+    "passed_tests": 929,
+    "failed_tests": 0,
+    "errors": 0,
+    "skipped_tests": 0,
+    "verification_timestamp_utc": "2026-11-08T05:46:13+00:00",
+    "test_command_identifier": ".venv-phase7/Scripts/python.exe -m pytest tests/phase7/ test_phase6_safeguards.py -q",
+    "qualification_status": "VERIFIED_REGRESSION_BASELINE",
+    "record_checksum": "dba5804f90db6c63c95e9f17e178dc34045d614c16cd7d3b18f514ade471fb01"
   }
 }

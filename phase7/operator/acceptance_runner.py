@@ -1036,6 +1036,12 @@ class OperatorAcceptanceHarness:
                 "CORRUPT_CHECK_IN_HISTORY: Invalid timestamp in prior check-in",
             )
 
+        if now_dt == last_dt:
+            time.sleep(0.005)
+            now_dt = datetime.now(timezone.utc)
+            now_utc = now_dt.isoformat()
+            mono_now = time.monotonic()
+
         if now_dt <= last_dt:
             return (
                 AcceptanceExitCode.TIMESTAMP_VALIDATION,

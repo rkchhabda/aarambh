@@ -188,9 +188,9 @@ def test_screen_1_readiness_dashboard():
 
     assert data["classification"] == READINESS_CLASSIFICATION
     assert data["test_summary"]["total_passing"] == data["test_baselines"]["current_verified"]["passed_tests"]
-    assert data["test_summary"]["total_passing"] == 917
+    assert data["test_summary"]["total_passing"] == 929
     assert data["test_summary"]["baseline_passing"] == 837
-    assert data["test_summary"]["new_passing"] == 80
+    assert data["test_summary"]["new_passing"] == 92
     assert data["test_summary"]["is_hardcoded"] is False
     assert data["drill_summary"]["passed_drills"] == 16
     assert data["drill_summary"]["total_drills"] == 16
@@ -202,13 +202,16 @@ def test_screen_1_readiness_dashboard():
 
 
 def test_dashboard_distinguishes_qualified_and_current_test_baselines():
-    """Verify Screen 1 distinguishes M4.12, M4.13B, and current verified regression baselines."""
+    """Verify Screen 1 distinguishes M4.12, M4.13B, M4.13C, M4.14, and M4.13D baselines."""
     core = OperatorCore()
     data = core.get_readiness_dashboard()
 
     baselines = data.get("test_baselines", {})
     assert "milestone_4_12" in baselines
     assert "milestone_4_13b" in baselines
+    assert "milestone_4_13c" in baselines
+    assert "milestone_4_14" in baselines
+    assert "milestone_4_13d" in baselines
     assert "current_verified" in baselines
 
     m412 = baselines["milestone_4_12"]
@@ -223,11 +226,34 @@ def test_dashboard_distinguishes_qualified_and_current_test_baselines():
     assert m413b["repository_commit"] == "ee01c25"
     assert m413b["qualification_status"] == "QUALIFIED_MILESTONE_4_13B_CLOSURE"
 
+    m413c = baselines["milestone_4_13c"]
+    assert m413c["passed_tests"] == 862
+    assert m413c["collected_tests"] == 862
+    assert m413c["repository_commit"] == "0ee8e1a"
+    assert m413c["qualification_status"] == "QUALIFIED_MILESTONE_4_13C_CLOSURE"
+
+    m414 = baselines["milestone_4_14"]
+    assert m414["passed_tests"] == 917
+    assert m414["collected_tests"] == 917
+    assert m414["repository_commit"] == "020f888"
+    assert m414["qualification_status"] == "QUALIFIED_MILESTONE_4_14_CLOSURE"
+
     curr = baselines["current_verified"]
-    assert curr["passed_tests"] == 917
-    assert curr["collected_tests"] == 917
-    assert curr["repository_commit"] == "020f888"
-    assert curr["qualification_status"] == "CURRENT_VERIFIED_REGRESSION"
+    assert curr["passed_tests"] == 929
+    assert curr["collected_tests"] == 929
+    assert curr["repository_commit"] == "ae9ec4dcd8f89c4989bff04d2ce8d1f7b0f31380"
+    assert curr["feature_test_commit"] == "276f5d70fdd9a1686c0fa607d708ae35e3b90c6f"
+    assert curr["verification_head"] == "ae9ec4dcd8f89c4989bff04d2ce8d1f7b0f31380"
+    assert curr["qualification_status"] == "VERIFIED_REGRESSION_BASELINE"
+
+    # Also check CLI formatting distinguishes all 5 baselines
+    cli = OperatorCLI(core=core)
+    screen1 = cli.render_screen(1)
+    assert "811 / 811" in screen1
+    assert "837 / 837" in screen1
+    assert "862 / 862" in screen1
+    assert "917 / 917" in screen1
+    assert "929 / 929" in screen1
 
 
 def test_dashboard_does_not_use_hardcoded_current_test_total(tmp_path):

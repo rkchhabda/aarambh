@@ -80,7 +80,10 @@ class OperatorCLI:
         t_base = data.get("test_baselines", {})
         m412 = t_base.get("milestone_4_12", {})
         m413b = t_base.get("milestone_4_13b", {})
+        m413c = t_base.get("milestone_4_13c", {})
+        m414 = t_base.get("milestone_4_14", {})
         curr = t_base.get("current_verified", {})
+        curr_commit = str(curr.get("repository_commit", "HEAD"))[:7]
 
         lines = [
             "SCREEN 1: READINESS DASHBOARD",
@@ -88,9 +91,11 @@ class OperatorCLI:
             f"Overall Status: {data['classification']}",
             f"Evaluated At:   {data['timestamp_utc']}",
             f"Tests:          {t_sum['total_passing']} of {t_sum['collected']} passing ({t_sum['status']})",
-            f"  Last Qualified Milestone 4.12 Baseline:  {m412.get('passed_tests', 811)} / {m412.get('collected_tests', 811)} at commit {m412.get('repository_commit', '48c5748')}",
-            f"  Last Qualified Milestone 4.13B Baseline: {m413b.get('passed_tests', 837)} / {m413b.get('collected_tests', 837)} at commit {m413b.get('repository_commit', 'ee01c25')}",
-            f"  Current Verified Regression Baseline:    {curr.get('passed_tests', t_sum['total_passing'])} / {curr.get('collected_tests', t_sum['collected'])} at commit {curr.get('repository_commit', 'HEAD')}",
+            f"  Last Qualified Milestone 4.12 Baseline:    {m412.get('passed_tests', 811)} / {m412.get('collected_tests', 811)} at commit {str(m412.get('repository_commit', '48c5748'))[:7]}",
+            f"  Last Qualified Milestone 4.13B Baseline:   {m413b.get('passed_tests', 837)} / {m413b.get('collected_tests', 837)} at commit {str(m413b.get('repository_commit', 'ee01c25'))[:7]}",
+            f"  Last Qualified Milestone 4.13C Baseline:   {m413c.get('passed_tests', 862)} / {m413c.get('collected_tests', 862)} at commit {str(m413c.get('repository_commit', '0ee8e1a'))[:7]}",
+            f"  Last Qualified Milestone 4.14 Baseline:    {m414.get('passed_tests', 917)} / {m414.get('collected_tests', 917)} at commit {str(m414.get('repository_commit', '020f888'))[:7]}",
+            f"  Milestone 4.13D Current Verified Baseline: {curr.get('passed_tests', t_sum['total_passing'])} / {curr.get('collected_tests', t_sum['collected'])} at commit {curr_commit}",
             f"Drills:         {data['drill_summary']['passed_drills']} of {data['drill_summary']['total_drills']} passed (100%)",
             "-" * 80,
             "15-DOMAIN READINESS SCORECARD:",

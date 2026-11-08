@@ -130,11 +130,16 @@ class OperatorGUI:
         t_base = data.get("test_baselines", {})
         m412 = t_base.get("milestone_4_12", {})
         m413b = t_base.get("milestone_4_13b", {})
+        m413c = t_base.get("milestone_4_13c", {})
+        m414 = t_base.get("milestone_4_14", {})
         curr = t_base.get("current_verified", {})
+        curr_commit = str(curr.get("repository_commit", "HEAD"))[:7]
         t_text = (
-            f"Current Verified: {curr.get('passed_tests', t_sum['total_passing'])} / {curr.get('collected_tests', t_sum['collected'])} ({curr.get('repository_commit', 'HEAD')}) | "
-            f"M4.13B: {m413b.get('passed_tests', 837)} / {m413b.get('collected_tests', 837)} ({m413b.get('repository_commit', 'ee01c25')}) | "
-            f"M4.12: {m412.get('passed_tests', 811)} / {m412.get('collected_tests', 811)} ({m412.get('repository_commit', '48c5748')})"
+            f"M4.13D Verified: {curr.get('passed_tests', t_sum['total_passing'])} / {curr.get('collected_tests', t_sum['collected'])} ({curr_commit}) | "
+            f"M4.14: {m414.get('passed_tests', 917)} / {m414.get('collected_tests', 917)} ({str(m414.get('repository_commit', '020f888'))[:7]}) | "
+            f"M4.13C: {m413c.get('passed_tests', 862)} / {m413c.get('collected_tests', 862)} ({str(m413c.get('repository_commit', '0ee8e1a'))[:7]}) | "
+            f"M4.13B: {m413b.get('passed_tests', 837)} / {m413b.get('collected_tests', 837)} ({str(m413b.get('repository_commit', 'ee01c25'))[:7]}) | "
+            f"M4.12: {m412.get('passed_tests', 811)} / {m412.get('collected_tests', 811)} ({str(m412.get('repository_commit', '48c5748'))[:7]})"
         )
         ttk.Label(top_frame, text="Automated Tests:", font=("Segoe UI", 10, "bold")).grid(row=1, column=0, sticky="w")
         ttk.Label(top_frame, text=t_text).grid(row=1, column=1, sticky="w", padx=10)
