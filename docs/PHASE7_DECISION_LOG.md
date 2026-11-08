@@ -1340,6 +1340,7 @@ No decision recorded herein may be deleted, retroactively edited, or overwritten
      - Authorization alone creates zero active sessions, zero locks, zero accepted time, and does not alter master summary totals.
   3. **Date Control & Scheduling:**
      - System date Sunday, 8 November 2026 is recognized as an unmonitored non-working day.
+     - The sole accepted working date in the operator acceptance exercise is **2026-10-20** (Working Date 1, totaling 5,559.32 operating seconds across passed sessions `REAL-S07`, `REAL-S08`, and `REAL-S09`).
      - Real acceptance operations resume on **Monday, 9 November 2026** (Working Date 2) with sessions `REAL-S13` and `REAL-S12`.
   4. **Milestone Status:** Set to `SECOND_GENERATION_REPLACEMENT_GOVERNANCE_READY`.
 - **Impacted Modules:**

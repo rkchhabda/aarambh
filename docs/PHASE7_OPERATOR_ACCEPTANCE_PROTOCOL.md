@@ -300,7 +300,9 @@ To ensure genuine operator engagement and strictly prevent overnight or unattend
    - **Permanent Reuse Prohibition:** `REAL-S01`, `REAL-S02`, and `REAL-S11` are permanently registered in `PROHIBITED_REUSE_SESSION_IDS` and can never restart or be reused.
    - **Predecessor Immutability:** Predecessor `.final.json` records remain bit-for-bit immutable with unchanged cryptographic SHA-256 digests.
    - **Single Direct Replacement:** Exactly one direct replacement is permitted per aborted session.
-3. **Execution Schedule Control:**
+3. **Execution Schedule Control & Accepted-Date Reconciliation:**
    - Sunday, 8 November 2026 is recognized as an unmonitored non-working calendar date.
+   - The sole accepted working date recorded in the operator acceptance exercise is **2026-10-20** (Working Date 1, totaling 5,559.32 operating seconds across passed sessions `REAL-S07`, `REAL-S08`, `REAL-S09`).
+   - Aborted sessions `REAL-S01`, `REAL-S02`, and `REAL-S11` contributed 0 accepted seconds and 0 qualifying dates.
    - Acceptance operations resume on **Monday, 9 November 2026** (Working Date 2) with sessions `REAL-S13` and `REAL-S12`.
 

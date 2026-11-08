@@ -1151,6 +1151,7 @@ Milestone 3 delivered the comprehensive Target Engine (`phase7/targets/`), cover
   - Replacement cannot replace a session whose outcome is not `ABORTED` (fail-closed check `PREDECESSOR_NOT_ABORTED`).
 - **Date Control & Scheduling Invariants:**
   - Current calendar date Sunday, 8 November 2026 is recognized as an unmonitored non-working day.
+  - The sole accepted working date recorded in the operator acceptance exercise is **2026-10-20** (Working Date 1, totaling 5,559.32 operating seconds across passed sessions `REAL-S07`, `REAL-S08`, `REAL-S09`). Aborted sessions `REAL-S01`, `REAL-S02`, and `REAL-S11` contributed 0 accepted seconds.
   - Acceptance operations resume on **Monday, 9 November 2026** (Working Date 2) with replacement sessions `REAL-S13` and `REAL-S12`.
 
 ### 34.2 Delivered Code and Test Artifacts
